@@ -1,0 +1,29 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const gcd=(a,b)=>b?gcd(b,a%b):a,lcm=(a,b)=>a/gcd(a,b)*b;
+const rules=[['One divides the other','6, 18','Bigger (18)','Smaller (6)'],['Consecutive numbers','7, 8','Multiply (56)','1'],['Consecutive odd numbers','9, 11','Multiply (99)','1'],['Consecutive even numbers','8, 10','Multiply ÷ 2 (40)','2'],['Different primes','5, 7','Multiply (35)','1'],['No common factor except 1','8, 15','Multiply (120)','1'],['General mental math'],['Ladder method']];
+$('rules').innerHTML=rules.slice(0,6).map((r,i)=>'<tr><td>R'+(i+1)+'. '+r[0]+'<br><small>'+r[1]+'</small></td><td>'+r[2]+'</td><td>'+r[3]+'</td></tr>').join('');
+$('reference').textContent=rules.map((r,i)=>'R'+(i+1)+': '+r[0]).join(' • ');
+const opts='<option value="">Choose</option>'+rules.map((r,i)=>'<option value="'+(i+1)+'">R'+(i+1)+'</option>').join('');
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==b.dataset.tab);document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b))});document.querySelector('nav button').click();
+function ladder(a,b,all){let f=[],rows=[];for(let p=2;p<=Math.max(a,b);p++){while(all?a%p===0&&b%p===0:a%p===0||b%p===0){rows.push(p+' │ '+a+'   '+b);f.push(p);if(a%p===0)a/=p;if(b%p===0)b/=p}}rows.push('  │ '+a+'   '+b);return '<pre>'+rows.join('\n    ─────────\n')+'</pre><strong>'+(f.join(' × ')||'1')+' = '+f.reduce((x,y)=>x*y,1)+'</strong>'}
+function build(a,b,l,g){$(l).innerHTML=ladder(a,b,false);$(g).innerHTML=ladder(a,b,true)}
+build(12,18,'cueL','cueG');build(12,18,'labL','labG');
+$('solve').onclick=()=>{let a=Number($('a').value),b=Number($('b').value);if(![a,b].every(x=>Number.isInteger(x)&&x>=1&&x<=10000)){$('error').textContent='Enter whole numbers between 1 and 10,000.';return}$('error').textContent='';build(a,b,'labL','labG')};
+const initial=[[6,24,1],[7,8,2],[11,13,3],[12,14,4],[5,17,5],[8,21,6],[15,45,1],[19,20,2],[15,17,3],[18,20,4],[13,19,5],[9,20,6],[12,18,7],[24,36,7],[30,45,7],[28,42,7],[36,48,7],[45,75,7],[48,72,7],[84,126,7],[36,60,8],[72,90,8],[84,120,8],[96,144,8],[108,180,8],[126,168,8],[144,210,8],[180,252,8],[132,198,8],[168,240,8]];
+let qs=initial,ans={},key=false;try{const saved=JSON.parse(localStorage.getItem('mathlab-v1'));if(saved){qs=saved.qs;ans=saved.ans}}catch{}
+function save(){try{localStorage.setItem('mathlab-v1',JSON.stringify({qs,ans}))}catch{}}
+function progress(){const n=qs.filter((q,i)=>['r','l','g'].every(k=>ans[i]?.[k])).length;$('progress').textContent='⭐ '+n+' of '+qs.length+' completed'}
+function render(){ $('questions').innerHTML=qs.map(([a,b,r],i)=>'<tr><td>'+(i+1)+'</td><td><b>'+a+', '+b+'</b></td><td><select aria-label="Rule '+(i+1)+'" data-i="'+i+'" data-k="r">'+opts+'</select>'+(key?'<div class="answer">R'+r+'</div>':'')+'</td>'+['l','g'].map(k=>'<td><input type="number" min="1" aria-label="'+k+' question '+(i+1)+'" data-i="'+i+'" data-k="'+k+'" placeholder="?">'+(key?'<div class="answer">'+(k==='l'?lcm(a,b):gcd(a,b))+'</div>':'')+'</td>').join('')+'</tr>').join('');$('questions').querySelectorAll('[data-k]').forEach(e=>{let i=e.dataset.i,k=e.dataset.k;e.value=ans[i]?.[k]||'';e.oninput=()=>{ans[i]={...ans[i],[k]:e.value};e.className='';$('score').textContent='';save();progress()}});progress()}
+$('check').onclick=()=>{let score=0;document.querySelectorAll('#questions input').forEach(e=>{let[a,b]=qs[e.dataset.i],correct=Number(e.value)===(e.dataset.k==='l'?lcm(a,b):gcd(a,b));score+=Number(correct);e.className=correct?'good':'bad'});$('score').textContent='⭐ '+score+'/'+qs.length*2+' correct calculations. Keep growing! Rule choices are not scored.'};
+$('key').onclick=()=>{key=!key;$('key').textContent=key?'Hide answer key':'Show answer key';render()};
+function reset(){ans={};key=false;$('key').textContent='Show answer key';$('score').textContent='';save();render()}
+$('reset').onclick=()=>{if(confirm('Clear your worksheet answers?'))reset()};
+const rand=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function make(r){let n=rand(3,16),p=[3,5,7,11,13,17,19,23];if(r===1)return[n,n*rand(2,6),r];if(r===2)return[n,n+1,r];if(r===3)return[2*n+1,2*n+3,r];if(r===4)return[2*n,2*n+2,r];if(r===5){let a=p.splice(rand(0,p.length-1),1)[0];return[a,p[rand(0,p.length-1)],r]}if(r===6){let a,b;do{a=rand(8,30);b=rand(8,30)}while(gcd(a,b)!==1||Math.abs(a-b)<=2);return[a,b,r]}if(r===7)return[2*n,3*n,r];return[6*n,10*rand(5,15),r]}
+$('new').onclick=()=>{if(confirm('Replace the current worksheet?')){qs=Array.from({length:30},(_,i)=>make(i%8+1));for(let i=qs.length-1;i>0;i--){let j=rand(0,i);[qs[i],qs[j]]=[qs[j],qs[i]]}reset()}};
+let cq,ci,cs; $('cr').innerHTML=opts;
+function show(){ $('status').textContent='Question '+Math.min(ci+1,10)+' of 10 • ⭐ '+cs+' correct';$('next').hidden=true;$('submit').disabled=ci===10;$('cl').value=$('cg').value=$('cr').value='';$('feedback').textContent='';$('pair').textContent=ci===10?'Great effort! '+cs+'/20':cq[ci].slice(0,2).join(' & ')}
+function start(){cq=Array.from({length:10},()=>make(rand(1,8)));ci=cs=0;show()}
+$('submit').onclick=()=>{if(!$('cr').value||!$('cl').value||!$('cg').value){$('feedback').textContent='Choose a rule and enter both answers.';return}let[a,b,r]=cq[ci],l=lcm(a,b),g=gcd(a,b),x=Number($('cl').value)===l,y=Number($('cg').value)===g;cs+=Number(x)+Number(y);$('feedback').textContent=(x&&y?'🌟 Brilliant! ':'Keep practicing! ')+'LCM: '+l+' '+(x?'✓':'✗')+' · GCF: '+g+' '+(y?'✓':'✗')+' · Suggested rule: R'+r;$('submit').disabled=true;$('next').hidden=false};
+$('next').onclick=()=>{ci++;show()};$('restart').onclick=start;render();start();
